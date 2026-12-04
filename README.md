@@ -14,12 +14,7 @@ Contacts, deals and follow-ups for every Atraski Group business. It's a plain we
 
 ## Who can open it
 
-- **At Buzz HQ ceo and ops**: CRM admins automatically.
-- **Business Development**: CRM members automatically.
-- **Anyone else on the team**: an admin adds them under **Businesses & team → Who can use the CRM**.
-- **Client logins**: never.
-
-Admins can also change the list of businesses and restore backups. Every contact edit records who made it.
+Only the CEO (admin) and the people an admin adds under **Businesses & team → Who can use the CRM**. Client logins never get in. Every contact edit records who made it.
 
 ## Put it online with GitHub Pages
 
