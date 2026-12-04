@@ -16,6 +16,7 @@ const ini=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('')
 const avc=n=>AVC[[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%AVC.length];
 const isOpen=d=>d.stage!=='won'&&d.stage!=='lost';
 
+let teamRows=[],access=[],staff=[];
 let me=null,team=[],users=[],rev=-1,db=null,mcp=null,deals=[],cfg={businesses:DEF_BIZ,owners:[]},view='people',q='',F={biz:[],stage:[],owner:[],source:[],score:[]},sort=['updated','desc'],sel=new Set(),edit=null,loaded=false,connecting=false,showF=false,preset='all',dirty=false,openG=new Set(['biz','stage']);
 const PRESETS=[['all','All',d=>true],['hot','Hot leads',d=>isOpen(d)&&band(score(d))==='hot'],['due','Tasks due',d=>isOpen(d)&&!!d.next&&d.next<=ymd()],['notask','No next step',d=>isOpen(d)&&!d.next],['won','Won',d=>d.stage==='won'],['lost','Lost',d=>d.stage==='lost']];
 const BCOL=['#3b4fd8','#e0a200','#2aa8ad','#d8563b','#7a4fd8','#1f9d55','#c2408a','#2d6fb8'];
@@ -305,7 +306,6 @@ async function load(){if(!me)return;try{
     deals=rows.map(r=>({...r.data,id:r.id}));const c=conf?.data||{};cfg={businesses:Array.isArray(c.businesses)&&c.businesses.length?c.businesses.map(String):DEF_BIZ,owners:Array.isArray(c.owners)?c.owners.map(String):[],lastBackup:+c.lastBackup||0};
     teamRows=tm||[];team=teamRows.map(t=>t.name);loaded=true;connecting=false;setSync('Live · synced');if(view==='settings'&&me.role==='admin')await loadUsers(true);render()}
   catch(e){connecting=false;setSync(e.code==='offline'?'Offline · retrying':'Could not load data');render()}}
-let teamRows=[],access=[],staff=[];
 async function loadUsers(quiet){try{[access,staff]=await Promise.all([q1(SB.from('crm_access').select('*').order('email')),q1(SB.rpc('crm_staff'))])}catch{}if(!quiet)render()}
 let live=null;function listen(){if(live)SB.removeChannel(live);live=SB.channel('crm-live').on('postgres_changes',{event:'*',schema:'public',table:'crm_deals'},sync).on('postgres_changes',{event:'*',schema:'public',table:'crm_config'},sync).on('postgres_changes',{event:'*',schema:'public',table:'crm_access'},sync).subscribe(s=>{if(s==='SUBSCRIBED')setSync('Live · synced');else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setSync('Reconnecting…')})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)load()});
