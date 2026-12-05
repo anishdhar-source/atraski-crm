@@ -123,7 +123,7 @@ function openRec(id,tab='d',pre={}){enrRes=null;dirty=false;
   const d=id?deals.find(x=>x.id===id):null;edit=d?{...d,log:[...(d.log||[])]}:{log:[]};
   opts($('f_biz'),cfg.businesses,d?d.business:(F.biz.length===1?F.biz[0]:cfg.businesses[0]));opts($('f_stage'),STAGES.map(s=>[s[0],s[1]]),d?.stage||pre.stage||'lead');opts($('f_source'),SOURCES,d?.source||'Referral');opts($('f_task'),TASKS,d?.task||'Call');
   for(const k of FIELDS)$('f_'+k).value=d?.[k]??'';$('f_tags').value=(d?.tags||[]).join(', ');
-  head();drawEnr();$('r_del').hidden=!d;$('r_msg').textContent='';$('a_txt').value='';showTab(d?tab:'d');drawTl();
+  head();drawEnr();$('r_del').hidden=!d;$('r_msg').textContent='';$('a_txt').value='';showTab(d?tab:'d');drawTl();drawOl();
   if(!$('rec').open)$('rec').showModal();if(!d)setTimeout(()=>$('f_name').focus(),50);
 }
 async function closeRec(){if(dirty&&!await ask('Discard your unsaved changes to this contact?'))return;dirty=false;$('rec').close()}
@@ -133,14 +133,16 @@ function head(){const d=edit,n=$('f_name').value||'New contact';$('r_name').text
   $('r_meta').innerHTML=(d.id?scoreTag({...d,stage:$('f_stage').value}):'')+bizTag($('f_biz').value)+($('f_owner').value?`<span class="tag">Owner: ${esc($('f_owner').value)}</span>`:'');
   $('r_qa').innerHTML=(ph?`<button type="button" class="btn g s" data-copy="${esc(ph)}">Copy phone</button>`:'')+(wa.length>=10?`<a class="btn g s" href="https://wa.me/${esc(wa.length===10?'91'+wa:wa)}">WhatsApp</a>`:'')+(em?`<button type="button" class="btn g s" data-copy="${esc(em)}">Copy email</button>`:'')+(li.startsWith('https://')?`<a class="btn g s" href="${esc(li)}">LinkedIn</a>`:'')+(d.id?`<span class="sp"></span><button type="button" class="btn g s" data-tab="a">Log activity</button><button type="button" class="btn g s" data-act="enrich">Enrich from Apollo</button>`:'');
   const cur=$('f_stage').value,ci=STAGES.findIndex(s=>s[0]===cur);$('r_steps').innerHTML=STAGES.map((s,i)=>`<button type="button" data-step="${s[0]}" class="${s[0]==='lost'?'lost ':''}${s[0]===cur?'cur':(cur!=='lost'&&i<ci?'done':'')}" title="${s[1]}" aria-pressed="${s[0]===cur}">${s[1]}</button>`).join('')}
-function showTab(t){$('t_d').hidden=t!=='d';$('t_a').hidden=t!=='a';document.querySelectorAll('.stabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
+function showTab(t){$('t_d').hidden=t!=='d';$('t_a').hidden=t!=='a';$('t_o').hidden=t!=='o';document.querySelectorAll('.stabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
+function drawOl(){const h=edit.history||[];$('ol_ct').textContent=h.length||'';
+  $('ol').innerHTML=h.slice().reverse().map((a,i)=>`<div><time>${esc(a.d||'Earlier')}${a.src?' · '+esc(a.src):''}</time><b>${i===0?'Latest':'Earlier'}</b>${a.t?' — '+esc(a.t):''}</div>`).join('')||'<div class="note">No old logs for this contact.</div>'}
 function drawTl(){$('tl').innerHTML=(edit.log||[]).slice().reverse().map(a=>`<div><time>${esc(new Date(a.at).toLocaleString('en-IN'))}${a.by?' · '+esc(a.by):''}</time><b>${esc(a.type||'Update')}</b>${a.out&&a.out!=='—'?' · '+esc(a.out):''}${a.text?' — '+esc(a.text):''}</div>`).join('')||'<div class="note">No activity yet.</div>'}
 const msg=t=>$('r_msg').textContent=t;
 const errText=e=>e?.code&&e?.message?e.message:'Could not save. Check your connection and try again.';
 async function save(){
   if(!db)return msg('The database is not connected.');const v=k=>$('f_'+k).value.trim();if(!v('name'))return msg('Add a name.');
   const prev=edit.stage,stage=$('f_stage').value;
-  const data={name:v('name'),title:v('title'),company:v('company'),business:$('f_biz').value,phone:v('phone'),email:v('email'),city:v('city'),linkedin:v('linkedin'),website:v('website'),stage,value:+v('value')||0,owner:v('owner'),source:$('f_source').value,task:$('f_task').value,next:v('next'),service:v('service'),notes:v('notes'),tags:v('tags')?v('tags').split(',').map(s=>s.trim()).filter(Boolean):[],log:edit.log||[],...(edit.apollo?{apollo:edit.apollo}:{}),created:edit.created||Date.now(),updated:Date.now(),closedOn:stage==='won'?(prev==='won'&&edit.closedOn?edit.closedOn:ymd()):''};
+  const data={name:v('name'),title:v('title'),company:v('company'),business:$('f_biz').value,phone:v('phone'),email:v('email'),city:v('city'),linkedin:v('linkedin'),website:v('website'),stage,value:+v('value')||0,owner:v('owner'),source:$('f_source').value,task:$('f_task').value,next:v('next'),service:v('service'),notes:v('notes'),tags:v('tags')?v('tags').split(',').map(s=>s.trim()).filter(Boolean):[],log:edit.log||[],...(edit.history?.length?{history:edit.history}:{}),...(edit.apollo?{apollo:edit.apollo}:{}),created:edit.created||Date.now(),updated:Date.now(),closedOn:stage==='won'?(prev==='won'&&edit.closedOn?edit.closedOn:ymd()):''};
   if(edit.id&&prev!==stage)data.log=[...data.log,{at:Date.now(),type:'Stage',text:SM[prev||'lead'][1]+' → '+SM[stage][1]}];
   $('r_save').disabled=true;
   try{await(edit.id?db.collection('deals').doc(edit.id):db.collection('deals').doc()).set(data);if(data.owner&&!allOwners().includes(data.owner))await saveCfg({owners:[...cfg.owners,data.owner]});dirty=false;$('rec').close();toast(edit.id?'Saved '+data.name+'.':'Added '+data.name+'.')}catch(e){msg(errText(e))}finally{$('r_save').disabled=false}

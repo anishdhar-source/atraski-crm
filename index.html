@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://mwlrkxnotvyofybsrmko.supabase.co wss://mwlrkxnotvyofybsrmko.supabase.co; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="same-origin">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <section class="auth" id="auth" hidden>
@@ -60,7 +60,7 @@
       </div>
       <div class="qa" id="r_qa"></div><div class="steps" id="r_steps" role="group" aria-label="Stage"></div>
     </div>
-    <div class="stabs" role="tablist"><button type="button" data-tab="d" class="on">Details</button><button type="button" data-tab="a">Activity</button></div>
+    <div class="stabs" role="tablist"><button type="button" data-tab="d" class="on">Details</button><button type="button" data-tab="a">Activity</button><button type="button" data-tab="o">Old logs <span class="ct" id="ol_ct"></span></button></div>
     <div class="sb" id="t_d"><div id="enr"></div><div class="fg">
       <div class="sec">Contact</div>
       <label>Full name<input id="f_name" required autocomplete="off"></label>
@@ -90,6 +90,7 @@
       <button type="button" class="btn g" id="a_add" style="margin-top:10px">Add to timeline</button>
       <div class="tl" id="tl"></div>
     </div>
+    <div class="sb" id="t_o" hidden><p class="note" style="margin:0 0 4px">What happened before this lead came into the CRM, from the old lead sheets. Newest first. Log new calls and messages in the Activity tab.</p><div class="tl ol" id="ol"></div></div>
     <div class="sf"><button type="button" class="btn d" id="r_del">Delete</button><span style="display:flex;gap:8px;align-items:center"><span class="note" id="r_msg"></span><button class="btn" id="r_save">Save</button></span></div>
   </form>
 </dialog>
@@ -100,7 +101,7 @@
 <div id="toasts" popover="manual" aria-live="polite"></div>
 <datalist id="dl_own"></datalist><datalist id="dl_comp"></datalist>
 <script src="vendor/supabase.js"></script>
-<script src="config.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
