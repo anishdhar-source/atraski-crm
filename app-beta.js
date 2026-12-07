@@ -312,9 +312,11 @@ const MCP={callTool:async(_s,_t,input)=>{const{data,error}=await SB.functions.in
 // the live feed, or from a light check of IDs when the tab comes back into view.
 const byId=new Map();let maxTs='',loading=null;
 const put=rows=>{for(const r of rows){byId.set(r.id,{...r.data,id:r.id});if(r.updated_at>maxTs)maxTs=r.updated_at}};
-async function pages(cols){const h=await SB.from('crm_deals').select('id',{count:'exact',head:true});if(h.error)fail(h.error);
-  const n=h.count||0,ps=[];for(let f=0;f<Math.max(n,1);f+=1000)ps.push(q1(SB.from('crm_deals').select(cols).order('id').range(f,f+999)));
-  return(await Promise.all(ps)).flat()}
+// fetches as many pages at once as there were contacts last time (plus one), then any further pages
+async function pages(cols){const pg=f=>q1(SB.from('crm_deals').select(cols).order('id').range(f,f+999));
+  const k=Math.ceil((+localStorage.getItem('crm_n')||0)/1000)+1,out=(await Promise.all([...Array(k)].map((_,i)=>pg(i*1000)))).flat();
+  for(let f=k*1000;out.length===f;f+=1000)out.push(...await pg(f));
+  try{localStorage.setItem('crm_n',String(out.length))}catch{}return out}
 // looks back 2 minutes before the newest change seen, so a save that committed late is not missed
 async function delta(){let since=new Date((Date.parse(maxTs)||0)-120000).toISOString();for(;;){const rows=await q1(SB.from('crm_deals').select('id,data,updated_at').gt('updated_at',since).order('updated_at').limit(1000));put(rows);if(rows.length<1000)return;since=rows.at(-1).updated_at}}
 async function idCheck(){const ids=(await pages('id')).map(r=>r.id),have=new Set(ids);
