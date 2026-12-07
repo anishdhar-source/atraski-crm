@@ -41,6 +41,7 @@ function sorted(l){const[k,dir]=sort,m=dir==='asc'?1:-1;const v=d=>k==='score'?s
 function fgroup(key,label,opts){const n=F[key].length;if(!opts.length)return'';return`<details class="fgrp" data-g="${key}" ${n||openG.has(key)?'open':''}><summary>${label}${n?' · '+n:''}</summary>${opts.map(([v,l,c])=>`<label class="ck"><input type="checkbox" data-f="${key}" value="${esc(v)}" ${F[key].includes(v)?'checked':''}>${key==='biz'?`<i class="dot" style="background:${bcol(v)}"></i>`:''}${esc(l)}<em>${c}</em></label>`).join('')}</details>`}
 function filtersHTML(){const b=filtered(true).length?base():base(),cnt=f=>b.filter(f).length;
   return`<aside class="filters" aria-label="Filters"><h3>Filters</h3>${fgroup('biz','Business',cfg.businesses.map(x=>[x,x,cnt(d=>d.business===x)]))}${fgroup('stage','Stage',STAGES.map(s=>[s[0],s[1],cnt(d=>(d.stage||'lead')===s[0])]))}${fgroup('score','Lead score',[['hot','Hot (60+)',cnt(d=>band(score(d))==='hot')],['warm','Warm (35–59)',cnt(d=>band(score(d))==='warm')],['cold','Cold (under 35)',cnt(d=>band(score(d))==='cold')]])}${fgroup('owner','Owner',allOwners().map(o=>[o,o,cnt(d=>d.owner===o)]))}${fgroup('source','Source',SOURCES.map(s=>[s,s,cnt(d=>d.source===s)]).filter(x=>x[2]))}</aside>`}
+const PAGE=100,COLMAX=60;
 function th(k,l,c=''){const on=sort[0]===k;return`<th data-sort="${k}" class="${c}" aria-sort="${on?(sort[1]==='asc'?'ascending':'descending'):'none'}">${l}${on?(sort[1]==='asc'?' ↑':' ↓'):''}</th>`}
 function skel(){return`<div class="tablecard">${'<div class="skel"></div>'.repeat(7)}</div>`}
 function onboarding(){return`<div class="box"><h2>Start your Atraski CRM</h2><p>Bring in the people you already work with, then keep every call, meeting and deal in one place across all ${cfg.businesses.length} businesses.</p><div class="start"><button data-act="import"><b>Import a list</b><span class="note">Paste from Excel or Google Sheets, or upload a CSV.</span></button><button data-act="new"><b>Add a contact</b><span class="note">Type in one person and their deal.</span></button><a href="#backup"><b>Restore a backup</b><span class="note">Load a backup file downloaded earlier.</span></a></div></div>`}
@@ -53,10 +54,10 @@ function vPeople(){
   const chips=Object.entries(F).flatMap(([k,v])=>v.map(x=>`<button class="fchip" data-unf="${k}" data-v="${esc(x)}" aria-label="Remove filter">${esc(k==='stage'?SM[x][1]:k==='score'?x[0].toUpperCase()+x.slice(1):x)} ✕</button>`)).join('');
   const bar=sel.size?`<div class="tbar bulk"><b>${sel.size} selected</b><span style="display:flex;flex-wrap:wrap;gap:6px"><select data-bulk="stage" aria-label="Set stage"><option value="">Set stage…</option>${STAGES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('')}</select><select data-bulk="owner" aria-label="Assign owner"><option value="">Assign owner…</option>${allOwners().map(o=>`<option>${esc(o)}</option>`).join('')}</select><select data-bulk="business" aria-label="Move to business"><option value="">Move to business…</option>${cfg.businesses.map(o=>`<option>${esc(o)}</option>`).join('')}</select><input type="date" data-bulk="next" aria-label="Set task due date" title="Set task due date"><button class="btn g s" data-act="bulkenrich">Enrich from Apollo</button><button class="btn g s" data-act="sheet">Export</button><button class="btn d s" data-act="bulkdel">Delete</button><button class="btn g s" data-act="unsel">Cancel</button></span></div>`
   :`<div class="tbar"><span class="tl2"><button class="btn g s" data-act="togf" aria-expanded="${showF}">${showF?'Hide filters':'Filters'}${nf?' · '+nf:''}</button><b>${l.length}</b><span class="mute">${l.length===1?'person':'people'}</span>${chips}${nf?'<button class="btn g s" data-act="clearf">Clear all</button>':''}</span><span style="display:flex;gap:6px"><button class="btn g s" data-act="import">Import</button><button class="btn g s" data-act="sheet">Export</button></span></div>`;
-  const rows=l.map(d=>`<tr data-row="${esc(d.id)}" class="${sel.has(d.id)?'sel':''}"><td><input type="checkbox" data-pick="${esc(d.id)}" aria-label="Select ${esc(d.name)}" ${sel.has(d.id)?'checked':''}></td><td>${who(d)}</td><td class="hide-m" style="white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis">${d.company?`<a href="#companies" data-co="${esc(d.company)}" style="color:inherit">${esc(d.company)}</a>`:'<span class="mute">—</span>'}</td><td class="hide-s">${bizTag(d.business)}</td><td>${stageSel(d)}</td><td class="hide-s">${scoreTag(d)}</td><td class="hide-s" style="white-space:nowrap">${esc(d.owner||'')}</td><td class="hide-m" style="white-space:nowrap">${nextTag(d)}</td><td class="n">${d.value?money(d.value):''}</td></tr>`).join('');
+  const rows=l.slice(0,lim).map(d=>`<tr data-row="${esc(d.id)}" class="${sel.has(d.id)?'sel':''}"><td><input type="checkbox" data-pick="${esc(d.id)}" aria-label="Select ${esc(d.name)}" ${sel.has(d.id)?'checked':''}></td><td>${who(d)}</td><td class="hide-m" style="white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis">${d.company?`<a href="#companies" data-co="${esc(d.company)}" style="color:inherit">${esc(d.company)}</a>`:'<span class="mute">—</span>'}</td><td class="hide-s">${bizTag(d.business)}</td><td>${stageSel(d)}</td><td class="hide-s">${scoreTag(d)}</td><td class="hide-s" style="white-space:nowrap">${esc(d.owner||'')}</td><td class="hide-m" style="white-space:nowrap">${nextTag(d)}</td><td class="n">${d.value?money(d.value):''}</td></tr>`).join('');
   const op=deals.filter(isOpen),due=op.filter(d=>d.next&&d.next<=ymd()).length,hot=op.filter(d=>band(score(d))==='hot').length,won=deals.filter(d=>d.stage==='won'&&(d.closedOn||'').startsWith(ymd().slice(0,7)));
   const pk=`<div class="pk"><div><b>${money(op.reduce((a,d)=>a+(+d.value||0),0))}</b><span>Open pipeline · ${op.length} people</span></div><button class="acc" data-preset="hot" aria-pressed="${preset==='hot'}"><b>${hot}</b><span>Hot leads</span></button><button class="${due?'bad':''}" data-preset="due" aria-pressed="${preset==='due'}"><b>${due}</b><span>Tasks due or late</span></button><button data-preset="won" aria-pressed="${preset==='won'}"><b>${money(won.reduce((a,d)=>a+(+d.value||0),0))}</b><span>Won this month · ${won.length}</span></button></div>`;
-  return pk+tabs+`<div class="split ${showF?'':'nof'}">${showF?filtersHTML():''}<div class="tablecard">${bar}${l.length?`<div style="overflow-x:auto"><table><thead><tr><th><input type="checkbox" data-act="all" aria-label="Select all" ${sel.size&&sel.size===l.length?'checked':''}></th>${th('name','Name')}${th('company','Company','hide-m')}${th('business','Business','hide-s')}${th('stage','Stage')}${th('score','Score','hide-s')}${th('owner','Owner','hide-s')}<th class="hide-m">Next step</th>${th('value','Value','n')}</tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">No one matches. ${nf||preset!=='all'||q?'<button class="btn g s" data-act="reset">Show everyone</button>':''}</div>`}</div></div>`;
+  return pk+tabs+`<div class="split ${showF?'':'nof'}">${showF?filtersHTML():''}<div class="tablecard">${bar}${l.length?`<div style="overflow-x:auto"><table><thead><tr><th><input type="checkbox" data-act="all" aria-label="Select all" ${sel.size&&sel.size===l.length?'checked':''}></th>${th('name','Name')}${th('company','Company','hide-m')}${th('business','Business','hide-s')}${th('stage','Stage')}${th('score','Score','hide-s')}${th('owner','Owner','hide-s')}<th class="hide-m">Next step</th>${th('value','Value','n')}</tr></thead><tbody>${rows}</tbody></table></div>${l.length>lim?`<div class="more"><span class="mute">Showing ${lim} of ${l.length}</span><button class="btn g s" data-act="more">Show ${Math.min(PAGE,l.length-lim)} more</button><button class="btn g s" data-act="moreall">Show all</button></div>`:''}`:`<div class="empty">No one matches. ${nf||preset!=='all'||q?'<button class="btn g s" data-act="reset">Show everyone</button>':''}</div>`}</div></div>`;
 }
 function vCompanies(){
   const m=new Map();for(const d of base()){const k=(d.company||'').trim()||'(No company)';if(!m.has(k))m.set(k,[]);m.get(k).push(d)}
@@ -65,14 +66,14 @@ function vCompanies(){
 }
 function vDeals(){
   if(connecting&&!loaded)return skel();const f=filtered(false);
-  return`<div class="tbar" style="padding:0 0 12px;min-height:0"><span class="mute">Drag a card to change its stage. Filters from People apply here too.</span>${Object.values(F).flat().length?'<button class="btn g s" data-act="clearf">Clear filters</button>':''}</div><div class="board">${STAGES.map(([k,l,c])=>{const it=f.filter(d=>(d.stage||'lead')===k);return`<section class="col" style="--c:${c}" data-stage="${k}" aria-label="${l}"><div class="colh"><div><h3>${l} · ${it.length}</h3><small>${money(it.reduce((a,d)=>a+(+d.value||0),0))}</small></div><button class="btn g s" data-addstage="${k}" aria-label="Add a contact to ${l}">+</button></div><div class="cards">${sorted(it).map(d=>`<button class="card" draggable="true" data-open="${esc(d.id)}"><b>${esc(d.name)}</b><div class="note">${esc(d.company||d.service||'')}</div><div class="r">${bizTag(d.business)}<b>${d.value?money(d.value):''}</b></div><div class="r">${scoreTag(d)}<span class="note">${esc(d.owner||'')}</span></div></button>`).join('')||'<div class="note" style="padding:6px">Drop here</div>'}</div></section>`}).join('')}</div>`;
+  return`<div class="tbar" style="padding:0 0 12px;min-height:0"><span class="mute">Drag a card to change its stage. Filters from People apply here too.</span>${Object.values(F).flat().length?'<button class="btn g s" data-act="clearf">Clear filters</button>':''}</div><div class="board">${STAGES.map(([k,l,c])=>{const it=f.filter(d=>(d.stage||'lead')===k);return`<section class="col" style="--c:${c}" data-stage="${k}" aria-label="${l}"><div class="colh"><div><h3>${l} · ${it.length}</h3><small>${money(it.reduce((a,d)=>a+(+d.value||0),0))}</small></div><button class="btn g s" data-addstage="${k}" aria-label="Add a contact to ${l}">+</button></div><div class="cards">${sorted(it).slice(0,COLMAX).map(d=>`<button class="card" draggable="true" data-open="${esc(d.id)}"><b>${esc(d.name)}</b><div class="note">${esc(d.company||d.service||'')}</div><div class="r">${bizTag(d.business)}<b>${d.value?money(d.value):''}</b></div><div class="r">${scoreTag(d)}<span class="note">${esc(d.owner||'')}</span></div></button>`).join('')||'<div class="note" style="padding:6px">Drop here</div>'}${it.length>COLMAX?`<div class="note colmore">+${it.length-COLMAX} more. Filter by stage in People to see them all.</div>`:''}</div></section>`}).join('')}</div>`;
 }
 function vTasks(){
   const t=ymd(),l=base().filter(d=>d.next&&isOpen(d)).sort((a,b)=>a.next.localeCompare(b.next));
   const g=[['Overdue',l.filter(d=>d.next<t)],['Due today',l.filter(d=>d.next===t)],['Upcoming',l.filter(d=>d.next>t)]];
   const none=base().filter(d=>isOpen(d)&&!d.next);
   const row=d=>`<div class="row">${who(d)}<span class="note">${esc(d.company||'')} · ${esc(d.business||'')}</span><span style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${nextTag(d)}<span class="mute">${esc(d.phone||'')}</span><button class="btn s" data-done="${esc(d.id)}">Complete</button><button class="btn g s" data-snooze="${esc(d.id)}">+3 days</button></span></div>`;
-  return g.map(([h,x])=>`<div class="box" style="margin-bottom:14px"><h2>${h} · ${x.length}</h2><div class="list">${x.map(row).join('')||'<div class="note">Nothing here.</div>'}</div></div>`).join('')+(none.length?`<div class="box"><h2>Open contacts with no next task · ${none.length}</h2><p>Every open contact should have a next step. Open one to add a task.</p><div class="list">${none.map(d=>`<div class="row">${who(d)}<span>${stTag(d)}</span></div>`).join('')}</div></div>`:'');
+  return g.map(([h,x])=>`<div class="box" style="margin-bottom:14px"><h2>${h} · ${x.length}</h2><div class="list">${x.map(row).join('')||'<div class="note">Nothing here.</div>'}</div></div>`).join('')+(none.length?`<div class="box"><h2>Open contacts with no next task · ${none.length}</h2><p>Every open contact should have a next step. Open one to add a task.</p><div class="list">${none.slice(0,50).map(d=>`<div class="row">${who(d)}<span>${stTag(d)}</span></div>`).join('')}</div>${none.length>50?`<p class="note" style="margin-top:8px">Showing 50 of ${none.length}. Use the “No next step” view in People to see them all.</p>`:''}</div>`:'');
 }
 function vHome(){
   if(connecting&&!loaded)return skel();
@@ -106,13 +107,15 @@ async function addUser(){const email=$('nu_email').value,role=$('nu_role').value
   try{await q1(SB.from('crm_access').upsert({email,role,active:true,added_by:me.name}));toast((s?.name||email)+' can now use the CRM with their At Buzz HQ login.');await loadUsers(true);load()}catch(e){toast(e.message)}}
 
 const TITLES={home:['Home','Your whole ecosystem at a glance'],people:['People','Every contact across all businesses'],companies:['Companies','Contacts grouped by brand'],deals:['Deals','Pipeline by stage'],tasks:['Tasks','Calls, emails and meetings to do'],backup:['Backup & export','Download your data or restore a backup'],settings:['Businesses & team','Set up the ecosystem']};
+let lim=100,limKey='',compKey='';
 function render(){
+  const k=[view,q,preset,JSON.stringify(F),sort.join()].join('|');if(k!==limKey){limKey=k;lim=PAGE}
   document.querySelectorAll('.nav').forEach(a=>a.classList.toggle('on',a.dataset.v===view));
   $('ttl').textContent=TITLES[view][0];$('tsub').textContent=TITLES[view][1];
   $('c_people').textContent=deals.length||'';$('c_comp').textContent=new Set(deals.map(d=>d.company).filter(Boolean)).size||'';
   const due=deals.filter(d=>isOpen(d)&&d.next&&d.next<=ymd()).length;$('c_tasks').textContent=due||'';
   $('dl_own').innerHTML=allOwners().map(o=>`<option value="${esc(o)}">`).join('');
-  $('dl_comp').innerHTML=[...new Set(deals.map(d=>d.company).filter(Boolean))].map(o=>`<option value="${esc(o)}">`).join('');
+  const comps=[...new Set(deals.map(d=>d.company).filter(Boolean))].sort(),ck=comps.join('\n');if(ck!==compKey){compKey=ck;$('dl_comp').innerHTML=comps.map(o=>`<option value="${esc(o)}">`).join('')}
   $('main').innerHTML=({home:vHome,people:vPeople,companies:vCompanies,deals:vDeals,tasks:vTasks,backup:vBackup,settings:vSettings})[view]();
 }
 
@@ -254,10 +257,12 @@ document.addEventListener('click',async e=>{
     case'unsel':sel.clear();return render();
     case'import':return openImp();case'impclose':return $('imp').close();case'impgo':return runImp();
     case'togf':showF=!showF;return render();
+    case'more':lim+=PAGE;return render();
+    case'moreall':lim=1e9;return render();
     case'backup':return backup();case'sheet':return exportCSV();case'adduser':return addUser();
     case'menu':menuOpen=!menuOpen;return drawMe();
     case'pwd':menuOpen=false;drawMe();$('p_new').value='';$('p_msg').textContent='';return $('pwd').showModal();
-    case'logout':menuOpen=false;me=null;if(live)SB.removeChannel(live);await SB.auth.signOut().catch(()=>{});db=mcp=null;deals=[];users=[];history.replaceState(null,'',location.pathname);return showAuth('login','You’re signed out.');
+    case'logout':menuOpen=false;me=null;if(live)SB.removeChannel(live);await SB.auth.signOut().catch(()=>{});db=mcp=null;deals=[];users=[];loaded=false;byId.clear();history.replaceState(null,'',location.pathname);return showAuth('login','You’re signed out.');
     case'addb':{const v=$('nb').value.trim();if(v&&!cfg.businesses.includes(v))saveCfg({businesses:[...cfg.businesses,v]});return}
     case'addo':{const v=$('no').value.trim();if(v&&!cfg.owners.includes(v))saveCfg({owners:[...cfg.owners,v]});return}
     case'bulkdel':{const ids=[...sel];if(!await ask('Delete '+ids.length+' contacts?'))return;const gone=[];for(const id of ids){const d=deals.find(x=>x.id===id);try{await db.collection('deals').doc(id).delete();if(d)gone.push(d)}catch(er){toast(errText(er));break}}sel.clear();render();toast('Deleted '+gone.length+' contacts.',async()=>{for(const d of gone)await db.collection('deals').doc(d.id).set(strip(d))});return}
@@ -271,7 +276,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.bulk)bulk(t.dataset.bulk,t.value);
   if(t.dataset.stageOf)setStage(t.dataset.stageOf,t.value);
 });
-$('srch').addEventListener('input',e=>{q=e.target.value;render()});
+let srchT=null;$('srch').addEventListener('input',e=>{clearTimeout(srchT);srchT=setTimeout(()=>{q=e.target.value;render()},120)});
 ['f_name','f_title','f_company','f_phone','f_email','f_linkedin','f_owner'].forEach(id=>$(id).addEventListener('input',head));$('f_biz').addEventListener('change',head);$('f_stage').addEventListener('change',head);
 document.addEventListener('dragstart',e=>{const c=e.target.closest?.('.card');if(c)e.dataTransfer.setData('text/plain',c.dataset.open)});
 document.addEventListener('dragover',e=>{const c=e.target.closest?.('.col');if(c){e.preventDefault();c.classList.add('over')}});
@@ -293,25 +298,43 @@ const SB=supabase.createClient(window.CRM_CONFIG.url,window.CRM_CONFIG.key,{auth
 const ERR={'42501':'You don’t have permission to do that.','23514':'That contact is missing a name or is too large to save.','PGRST301':'Your session ended. Sign in again.'};
 function fail(error){const e=new Error(ERR[error?.code]||error?.message||'Something went wrong.');e.code=error?.code||'error';if(/JWT|session/i.test(error?.message||'')&&me){me=null;showAuth('login','Your session ended. Sign in again.')}throw e}
 const q1=async p=>{let r;try{r=await p}catch(x){const e=new Error('You seem to be offline. Check your connection and try again.');e.code='offline';throw e}if(r.error)fail(r.error);return r.data};
-let syncT=null;const sync=()=>{clearTimeout(syncT);syncT=setTimeout(load,150)};
+let syncT=null,needIds=false;const sync=ids=>{if(ids===true)needIds=true;clearTimeout(syncT);syncT=setTimeout(load,150)};
 const clip=d=>{const{id,...rest}=d;return rest};
 const dealApi=id=>({
   set:async d=>{await q1(id?SB.from('crm_deals').upsert({id,data:clip(d)}):SB.from('crm_deals').insert({data:clip(d)}));sync()},
   update:async p=>{const cur=deals.find(x=>x.id===id);if(!cur){const e=new Error('That contact no longer exists.');e.code='not_found';throw e}await q1(SB.from('crm_deals').update({data:{...clip(cur),...p}}).eq('id',id));sync()},
-  delete:async()=>{await q1(SB.from('crm_deals').delete().eq('id',id));sync()}});
+  delete:async()=>{await q1(SB.from('crm_deals').delete().eq('id',id));byId.delete(id);deals=[...byId.values()];sync()}});
 const DB={collection:()=>({doc:id=>dealApi(id)}),doc:()=>({set:async c=>{await q1(SB.from('crm_config').update({data:{businesses:c.businesses,owners:c.owners,lastBackup:c.lastBackup||0}}).eq('id','main'));sync()}})};
 const MCP={callTool:async(_s,_t,input)=>{const{data,error}=await SB.functions.invoke('crm-apollo',{body:{input}});
   if(error){let j=null;try{j=await error.context.json()}catch{}const e=new Error(j?.error||'Apollo didn’t answer. If it went through, a credit may have been used.');e.code=j?.code||'apollo_error';throw e}return{payload:data.payload}}};
-async function allDeals(){const out=[];for(let from=0;;from+=1000){const rows=await q1(SB.from('crm_deals').select('id,data').order('id').range(from,from+999));out.push(...rows);if(rows.length<1000)return out}}
-async function load(){if(!me)return;try{
-    const[rows,conf,tm]=await Promise.all([allDeals(),q1(SB.from('crm_config').select('data').eq('id','main').maybeSingle()),q1(SB.rpc('crm_team'))]);
-    deals=rows.map(r=>({...r.data,id:r.id}));const c=conf?.data||{};cfg={businesses:Array.isArray(c.businesses)&&c.businesses.length?c.businesses.map(String):DEF_BIZ,owners:Array.isArray(c.owners)?c.owners.map(String):[],lastBackup:+c.lastBackup||0};
-    teamRows=tm||[];team=teamRows.map(t=>t.name);loaded=true;connecting=false;setSync('Live · synced');if(view==='settings'&&me.role==='admin')await loadUsers(true);render()}
-  catch(e){connecting=false;setSync(e.code==='offline'?'Offline · retrying':'Could not load data');render()}}
+// Contacts are kept in memory. The first load fetches every page at once; after that only rows changed
+// since the last fetch are downloaded (updated_at is set by the crm_touch trigger). Deletions come from
+// the live feed, or from a light check of IDs when the tab comes back into view.
+const byId=new Map();let maxTs='',loading=null;
+const put=rows=>{for(const r of rows){byId.set(r.id,{...r.data,id:r.id});if(r.updated_at>maxTs)maxTs=r.updated_at}};
+// fetches as many pages at once as there were contacts last time (plus one), then any further pages
+async function pages(cols){const pg=f=>q1(SB.from('crm_deals').select(cols).order('id').range(f,f+999));
+  const k=Math.ceil((+localStorage.getItem('crm_n')||0)/1000)+1,out=(await Promise.all([...Array(k)].map((_,i)=>pg(i*1000)))).flat();
+  for(let f=k*1000;out.length===f;f+=1000)out.push(...await pg(f));
+  try{localStorage.setItem('crm_n',String(out.length))}catch{}return out}
+// looks back 2 minutes before the newest change seen, so a save that committed late is not missed
+async function delta(){let since=new Date((Date.parse(maxTs)||0)-120000).toISOString();for(;;){const rows=await q1(SB.from('crm_deals').select('id,data,updated_at').gt('updated_at',since).order('updated_at').limit(1000));put(rows);if(rows.length<1000)return;since=rows.at(-1).updated_at}}
+async function idCheck(){const ids=(await pages('id')).map(r=>r.id),have=new Set(ids);
+  for(const id of[...byId.keys()])if(!have.has(id))byId.delete(id);
+  const miss=ids.filter(id=>!byId.has(id));for(let i=0;i<miss.length;i+=200)put(await q1(SB.from('crm_deals').select('id,data,updated_at').in('id',miss.slice(i,i+200))))}
+async function meta(){const[conf,tm]=await Promise.all([q1(SB.from('crm_config').select('data').eq('id','main').maybeSingle()),q1(SB.rpc('crm_team'))]);
+  const c=conf?.data||{};cfg={businesses:Array.isArray(c.businesses)&&c.businesses.length?c.businesses.map(String):DEF_BIZ,owners:Array.isArray(c.owners)?c.owners.map(String):[],lastBackup:+c.lastBackup||0};
+  teamRows=tm||[];team=teamRows.map(t=>t.name)}
+async function load(){if(!me)return;if(loading){sync();return loading}loading=(async()=>{try{
+    if(!loaded){byId.clear();maxTs='';const[rows]=await Promise.all([pages('id,data,updated_at'),meta()]);put(rows);needIds=false}
+    else{const chk=needIds;needIds=false;await Promise.all([delta(),meta()]);if(chk)await idCheck()}
+    deals=[...byId.values()];loaded=true;connecting=false;setSync('Live · synced');if(view==='settings'&&me.role==='admin')await loadUsers(true);render()}
+  catch(e){connecting=false;setSync(e.code==='offline'?'Offline · retrying':'Could not load data');render()}
+  finally{loading=null}})();return loading}
 async function loadUsers(quiet){try{[access,staff]=await Promise.all([q1(SB.from('crm_access').select('*').order('email')),q1(SB.rpc('crm_staff'))])}catch{}if(!quiet)render()}
-let live=null;function listen(){if(live)SB.removeChannel(live);live=SB.channel('crm-live').on('postgres_changes',{event:'*',schema:'public',table:'crm_deals'},sync).on('postgres_changes',{event:'*',schema:'public',table:'crm_config'},sync).on('postgres_changes',{event:'*',schema:'public',table:'crm_access'},sync).subscribe(s=>{if(s==='SUBSCRIBED')setSync('Live · synced');else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setSync('Reconnecting…')})}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)load()});
-setInterval(()=>{if(me&&!document.hidden)load()},120000);
+let live=null;function listen(){if(live)SB.removeChannel(live);live=SB.channel('crm-live').on('postgres_changes',{event:'*',schema:'public',table:'crm_deals'},p=>{if(p.eventType==='DELETE'&&p.old?.id&&byId.delete(p.old.id)){deals=[...byId.values()];render()}else sync()}).on('postgres_changes',{event:'*',schema:'public',table:'crm_config'},sync).on('postgres_changes',{event:'*',schema:'public',table:'crm_access'},sync).subscribe(s=>{if(s==='SUBSCRIBED')setSync('Live · synced');else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setSync('Reconnecting…')})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)sync(true)});
+setInterval(()=>{if(me&&!document.hidden)sync(true)},120000);
 
 // ---------- sign in (At Buzz HQ logins)
 let authMode='login',menuOpen=false;
