@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://mwlrkxnotvyofybsrmko.supabase.co wss://mwlrkxnotvyofybsrmko.supabase.co; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="same-origin">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <section class="auth" id="auth" hidden>
@@ -75,6 +75,7 @@
       <div class="sec">Deal</div>
       <label>Stage<select id="f_stage"></select></label>
       <label>Deal value (₹)<input id="f_value" type="number" min="0" step="1000" inputmode="numeric"></label>
+      <label id="l_won" hidden>Won on<input id="f_won" type="date"></label>
       <label>Owner<input id="f_owner" list="dl_own" autocomplete="off"></label>
       <label>Source<select id="f_source"></select></label>
       <label class="full">Service / requirement<input id="f_service" autocomplete="off"></label>
@@ -101,7 +102,7 @@
 <div id="toasts" popover="manual" aria-live="polite"></div>
 <datalist id="dl_own"></datalist><datalist id="dl_comp"></datalist>
 <script src="vendor/supabase.js"></script>
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
