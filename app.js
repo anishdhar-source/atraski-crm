@@ -2,7 +2,7 @@
 const allOwners=()=>[...new Set([...team,...cfg.owners,...deals.map(d=>d.owner).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
 const STAGES=[['lead','New lead','#3b4fd8',10],['contacted','Contacted','#4583d0',25],['meeting','Meeting','#2aa8ad',45],['proposal','Proposal sent','#7fbf5a',60],['negotiation','Negotiation','#e0a200',75],['won','Won','#1f9d55',100],['lost','Lost','#e8452c',0]];
 const SM=Object.fromEntries(STAGES.map(s=>[s[0],s]));
-const SOURCES=['Referral','Instagram','LinkedIn','Website','Walk-in','Cold outreach','Event','Other'],TASKS=['Call','Email','WhatsApp','Meeting','Send proposal','Other'];
+const SOURCES=['Referral','At Buzz Lead Generation Campaign','Instagram','LinkedIn','Website','Walk-in','Cold outreach','Event','Other'],TASKS=['Call','Email','WhatsApp','Meeting','Send proposal','Other'];
 const DEF_BIZ=['Atraski India','Atraski Events','Atraski Studios','At Buzz','At Stay','ATT'];
 const AVC=['#3b4fd8','#2aa8ad','#7a4fd8','#d8563b','#1f9d55','#c2840a','#2d6fb8'];
 const $=id=>document.getElementById(id);
