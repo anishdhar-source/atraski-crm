@@ -94,15 +94,33 @@ function vHome(){
 function wonByMonth(){const n=new Date(),ms=[...Array(6)].map((_,i)=>{const x=new Date(n.getFullYear(),n.getMonth()-i,1);return x.getFullYear()+'-'+pad(x.getMonth()+1)});
   const rows=ms.map(m=>{const l=deals.filter(d=>d.stage==='won'&&(d.closedOn||'').startsWith(m));return[m,l.length,l.reduce((a,d)=>a+(+d.value||0),0)]}),mx=Math.max(1,...rows.map(r=>r[2]));
   return`<div class="box"><h2>Won by month</h2>${rows.map(([m,c,v])=>`<div class="hb" style="--c:#1f9d55"><span><a href="#people" data-wonm="${m}" style="color:inherit">${fmtM(m)}</a> · ${c}</span><div class="tr"><div class="fl" style="width:${v/mx*100}%"></div></div><b>${money(v)}</b></div>`).join('')}</div>`}
+// ---------- ad data: read-only view of the leads the ad sync brings in. People with the 'ads' role see only this
+// page; crm_ad_view() leaves out phone, email and deal details, and the database refuses them everything else.
+const ROLES={admin:'Admin',member:'Member',ads:'Ad data only'};
+let ads=[],adSync=null,adsErr='',adMonth='all',adSet='all';
+const num=n=>(+n).toLocaleString('en-IN'),pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+// "Came in from the ad <ad> · <ad set> · <platform>" or "Came in through the Facebook form <form> · <platform>"
+function adOrigin(t){const p=String(t||'').replace(/^Came in (from the ad|through the Facebook form) /,'').split(' · '),isAd=/^Came in from the ad /.test(t||''),pl=p.length>1&&/^(Instagram|Facebook)$/.test(p.at(-1))?p.pop():'';return{ad:p[0]||'—',set:isAd&&p.length>1?p.slice(1).join(' · '):'—',plat:pl||'—'}}
+async function loadAds(){try{const r=await q1(SB.rpc('crm_ad_view'));ads=(r?.leads||[]).map(a=>({...a,...adOrigin(a.origin)}));adSync=r?.sync||null;adsErr=''}catch(e){adsErr=e.message}}
+function vAds(){const months=[...new Set(ads.map(a=>a.day.slice(0,7)))].sort().reverse(),sets=[...new Set(ads.map(a=>a.set))].sort();
+  if(adMonth!=='all'&&!months.includes(adMonth))adMonth='all';if(adSet!=='all'&&!sets.includes(adSet))adSet='all';
+  const l=ads.filter(a=>(adMonth==='all'||a.day.startsWith(adMonth))&&(adSet==='all'||a.set===adSet)),rep=x=>x.filter(a=>/repl/i.test(a.wa)).length,st=(x,k)=>x.filter(a=>a.stage===k).length;
+  const opt=(v,t,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(t)}</option>`,by=k=>[...new Set(l.map(a=>a[k]))].map(n=>[n,l.filter(a=>a[k]===n)]).sort((a,b)=>b[1].length-a[1].length);
+  const tbl=(title,k)=>`<div class="box" style="padding-bottom:0"><h2>${title}</h2><div style="overflow-x:auto;margin:-12px -16px 0"><table><thead><tr><th>Name</th><th class="n">Leads</th><th class="n">Replied</th><th class="n">Won</th><th class="n">Lost</th></tr></thead><tbody>${by(k).map(([n,x])=>`<tr><td>${esc(n)}</td><td class="n">${x.length}</td><td class="n">${rep(x)}</td><td class="n">${st(x,'won')}</td><td class="n">${st(x,'lost')}</td></tr>`).join('')||'<tr><td colspan="5" class="mute">No leads yet.</td></tr>'}</tbody></table></div></div>`;
+  const warn=adsErr?'Ad data could not be loaded: '+adsErr:adSync&&!adSync.ok?'The last automatic update had a problem, so the newest leads may be missing.':'';
+  return(warn?`<div class="banner"><span>${esc(warn)}</span></div>`:'')+`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px"><select id="ad_month" aria-label="Month" style="width:auto">${opt('all','All months',adMonth)}${months.map(m=>opt(m,fmtM(m),adMonth)).join('')}</select><select id="ad_set" aria-label="Ad set" style="width:auto;max-width:100%">${opt('all','All ad sets',adSet)}${sets.map(x=>opt(x,x,adSet)).join('')}</select><span class="note">${adSync?'Updates by itself every 10 minutes · last checked '+ago(Date.parse(adSync.at)):''}</span></div>
+<div class="kpis"><div class="kpi"><b>${num(l.length)}</b><span>Leads</span></div><div class="kpi"><b>${rep(l)}</b><span>Replied on WhatsApp · ${pct(rep(l),l.length)}</span></div><div class="kpi"><b>${st(l,'won')}</b><span>Won · ${pct(st(l,'won'),l.length)}</span></div><div class="kpi"><b>${st(l,'lost')}</b><span>Lost · ${pct(st(l,'lost'),l.length)}</span></div></div>
+<div class="grid2" style="margin-bottom:18px">${tbl('By ad set','set')}${tbl('By ad','ad')}</div>
+<div class="box" style="padding-bottom:0"><h2>Leads</h2><div style="overflow-x:auto;margin:-12px -16px 0"><table><thead><tr><th>Date</th><th>Name</th><th>Ad</th><th>Ad set</th><th>Platform</th><th>Wants</th><th>Budget</th><th>Brand type</th><th>Stage</th><th>WhatsApp</th><th>Remarks</th></tr></thead><tbody>${l.map(a=>`<tr><td style="white-space:nowrap">${esc(fmtY(a.day))}</td><td>${esc(a.name)}</td><td>${esc(a.ad)}</td><td>${esc(a.set)}</td><td>${esc(a.plat)}</td><td>${esc(a.service)}</td><td style="white-space:nowrap">${esc(a.budget)}</td><td>${esc(a.brand)}</td><td style="white-space:nowrap">${SM[a.stage]?stTag(a):'—'}</td><td>${esc(a.wa)}</td><td style="min-width:240px">${a.remarks.map(esc).join('<br>')}</td></tr>`).join('')||'<tr><td colspan="11" class="mute" style="padding:18px 16px">No ad leads here yet.</td></tr>'}</tbody></table></div></div>`}
 function backupNag(){const lb=cfg.lastBackup;if(!deals.length||(lb&&Date.now()-lb<7*864e5))return'';const d=lb?Math.floor((Date.now()-lb)/864e5):0;return`<div class="banner"><span>${lb?'Your last backup download was '+d+' days ago.':'No backup downloaded yet.'}</span><button class="btn g s" data-act="backup">Download a backup</button></div>`}
 function vBackup(){const adm=me?.role==='admin';return`<div class="box" style="max-width:860px"><h2>Download your data</h2><p>Everything is saved in Supabase, the same database At Buzz HQ uses, and the whole team sees changes as they happen. Download a copy whenever you like: a CSV to open in Excel or Google Sheets, or a full backup file you can restore from.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" data-act="sheet">Download Excel / CSV</button><button class="btn g" data-act="backup">Download full backup (.json)</button></div><div class="status" id="dStat">${cfg.lastBackup?'Last full backup: '+esc(new Date(cfg.lastBackup).toLocaleString('en-IN')):'No full backup downloaded yet.'}</div></div>
 <div class="box" style="max-width:860px;margin-top:16px"><h2>Restore from a backup</h2><p>${adm?'Choose a backup file downloaded from this CRM or from the Claude version. Contacts with the same ID are replaced; anything added since is kept.':'Only an admin can restore a backup.'}</p>${adm?'<input type="file" id="rFile" accept=".json,application/json">':''}<div class="status" id="rStat"></div></div>`}
 function vSettings(){const adm=me?.role==='admin';
   const src={hq_admin:'Owner',added:'Added here'};
   const extra=new Map(access.map(a=>[a.email,a]));
-  const rows=teamRows.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> <span class="role ${t.role}">${t.role==='admin'?'Admin':'Member'}</span><br><span class="note">${esc(t.email)} · ${esc(src[t.source]||'')}</span></span>${!adm||t.email===me.email?(t.email===me.email?'<span class="note">You</span>':''):t.source==='hq_admin'?'<span class="note">Owner</span>':`<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn g s" data-uact="${t.role==='admin'?'member':'admin'}" data-uid="${esc(t.email)}">${t.role==='admin'?'Make member':'Make admin'}</button>${extra.has(t.email)?`<button class="btn d s" data-uact="remove" data-uid="${esc(t.email)}">Remove access</button>`:''}</span>`}</div>`).join('');
+  const rows=teamRows.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> <span class="role ${t.role}">${ROLES[t.role]||'Member'}</span><br><span class="note">${esc(t.email)} · ${esc(src[t.source]||'')}</span></span>${!adm||t.email===me.email?(t.email===me.email?'<span class="note">You</span>':''):t.source==='hq_admin'?'<span class="note">Owner</span>':`<span style="display:flex;gap:6px;flex-wrap:wrap">${Object.keys(ROLES).filter(k=>k!==t.role).map(k=>`<button class="btn g s" data-uact="${k}" data-uid="${esc(t.email)}">${{admin:'Make admin',member:'Make member',ads:'Ad data only'}[k]}</button>`).join('')}${extra.has(t.email)?`<button class="btn d s" data-uact="remove" data-uid="${esc(t.email)}">Remove access</button>`:''}</span>`}</div>`).join('');
   const inTeam=new Set(teamRows.map(t=>t.email)),pick=staff.filter(s=>!inTeam.has(s.email));
-  return`<div class="grid2"><div class="box"><h2>Who can use the CRM</h2><p>Only the people listed here can open the CRM. They sign in with their At Buzz HQ email and password.${adm?' Add someone below.':' Ask an admin to add someone.'}</p><div class="list">${rows||'<div class="note">Loading…</div>'}</div>${adm?`<div class="fg" style="margin-top:12px"><label>Give access to<select id="nu_email"><option value="">Choose a team member…</option>${pick.map(s=>`<option value="${esc(s.email)}">${esc(s.name)} · ${esc(s.dept||'')}</option>`).join('')}</select></label><label>Role<select id="nu_role"><option value="member">Member</option><option value="admin">Admin</option></select></label><span style="align-self:end"><button class="btn" data-act="adduser">Give access</button></span></div><p class="note" style="margin-top:8px">Someone not in the list needs an At Buzz HQ login first.</p>`:''}</div>
+  return`<div class="grid2"><div class="box"><h2>Who can use the CRM</h2><p>Only the people listed here can open the CRM. They sign in with their At Buzz HQ email and password.${adm?' Add someone below.':' Ask an admin to add someone.'}</p><div class="list">${rows||'<div class="note">Loading…</div>'}</div>${adm?`<div class="fg" style="margin-top:12px"><label>Give access to<select id="nu_email"><option value="">Choose a team member…</option>${pick.map(s=>`<option value="${esc(s.email)}">${esc(s.name)} · ${esc(s.dept||'')}</option>`).join('')}</select></label><label>Role<select id="nu_role"><option value="member">Member</option><option value="admin">Admin</option><option value="ads">Ad data only</option></select></label><span style="align-self:end"><button class="btn" data-act="adduser">Give access</button></span></div><p class="note" style="margin-top:8px">Members see every contact. “Ad data only” can look at the Ad data page and nothing else, without phone numbers or emails. Someone not in the list needs an At Buzz HQ login first.</p>`:''}</div>
 <div class="box"><h2>Businesses in the ecosystem</h2><p>Every contact belongs to one of these.${adm?'':' Only an admin can change this list.'}</p><div class="list">${cfg.businesses.map((b,i)=>`<div class="row"><span>${esc(b)} <span class="note">· ${deals.filter(d=>d.business===b).length}</span></span>${adm?`<button class="btn g s" data-rmb="${i}">Remove</button>`:''}</div>`).join('')}</div>${adm?'<div style="display:flex;gap:8px;margin-top:12px"><input id="nb" placeholder="New business name"><button class="btn" data-act="addb">Add</button></div>':''}</div>
 <div class="box"><h2>Other owners</h2><p>Names you can assign contacts to who don’t use the CRM, such as a partner agency. Everyone with access is an owner already.</p><div class="list">${cfg.owners.map((o,i)=>`<div class="row"><span>${esc(o)} <span class="note">· ${deals.filter(d=>d.owner===o).length}</span></span><button class="btn g s" data-rmo="${i}">Remove</button></div>`).join('')||'<div class="note">None yet.</div>'}</div><div style="display:flex;gap:8px;margin-top:12px"><input id="no" placeholder="Name"><button class="btn" data-act="addo">Add</button></div></div>
 <div class="box"><h2>How the lead score works</h2><p>Stage sets the base (New lead 10, Contacted 25, Meeting 45, Proposal 60, Negotiation 75, Won 100, Lost 0). Activity in the last 7 days adds 10, a deal of ₹1,00,000 or more adds 10, and an overdue task takes off 15. Hot is 60 and up, Warm 35 to 59, Cold under 35.</p></div></div>`}
@@ -112,7 +130,7 @@ async function userAct(act,email){const t=teamRows.find(x=>x.email===email);if(!
 async function addUser(){const email=$('nu_email').value,role=$('nu_role').value;if(!email)return toast('Choose a team member.');const s=staff.find(x=>x.email===email);
   try{await q1(SB.from('crm_access').upsert({email,role,active:true,added_by:me.name}));toast((s?.name||email)+' can now use the CRM with their At Buzz HQ login.');await loadUsers(true);load()}catch(e){toast(e.message)}}
 
-const TITLES={home:['Home','Your whole ecosystem at a glance'],people:['People','Every contact across all businesses'],companies:['Companies','Contacts grouped by brand'],deals:['Deals','Pipeline by stage'],tasks:['Tasks','Calls, emails and meetings to do'],backup:['Backup & export','Download your data or restore a backup'],settings:['Businesses & team','Set up the ecosystem']};
+const TITLES={home:['Home','Your whole ecosystem at a glance'],people:['People','Every contact across all businesses'],companies:['Companies','Contacts grouped by brand'],deals:['Deals','Pipeline by stage'],tasks:['Tasks','Calls, emails and meetings to do'],ads:['Ad data','Leads from the At Buzz Lead Generation Campaign, pulled in automatically'],backup:['Backup & export','Download your data or restore a backup'],settings:['Businesses & team','Set up the ecosystem']};
 let lim=100,limKey='',compKey='';
 function render(){
   const k=[view,q,preset,JSON.stringify(F),sort.join()].join('|');if(k!==limKey){limKey=k;lim=PAGE}
@@ -122,7 +140,7 @@ function render(){
   const due=deals.filter(d=>isOpen(d)&&d.next&&d.next<=ymd()).length;$('c_tasks').textContent=due||'';
   $('dl_own').innerHTML=allOwners().map(o=>`<option value="${esc(o)}">`).join('');
   const comps=[...new Set(deals.map(d=>d.company).filter(Boolean))].sort(),ck=comps.join('\n');if(ck!==compKey){compKey=ck;$('dl_comp').innerHTML=comps.map(o=>`<option value="${esc(o)}">`).join('')}
-  $('main').innerHTML=({home:vHome,people:vPeople,companies:vCompanies,deals:vDeals,tasks:vTasks,backup:vBackup,settings:vSettings})[view]();
+  $('main').innerHTML=({home:vHome,people:vPeople,companies:vCompanies,deals:vDeals,tasks:vTasks,ads:vAds,backup:vBackup,settings:vSettings})[view]();
 }
 
 // ---------- record sheet
@@ -270,13 +288,15 @@ document.addEventListener('click',async e=>{
     case'backup':return backup();case'sheet':return exportCSV();case'adduser':return addUser();
     case'menu':menuOpen=!menuOpen;return drawMe();
     case'pwd':menuOpen=false;drawMe();$('p_new').value='';$('p_msg').textContent='';return $('pwd').showModal();
-    case'logout':menuOpen=false;me=null;if(live)SB.removeChannel(live);await SB.auth.signOut().catch(()=>{});db=mcp=null;deals=[];users=[];loaded=false;byId.clear();history.replaceState(null,'',location.pathname);return showAuth('login','You’re signed out.');
+    case'logout':menuOpen=false;me=null;if(live)SB.removeChannel(live);await SB.auth.signOut().catch(()=>{});db=mcp=null;deals=[];users=[];ads=[];adSync=null;loaded=false;byId.clear();history.replaceState(null,'',location.pathname);return showAuth('login','You’re signed out.');
     case'addb':{const v=$('nb').value.trim();if(v&&!cfg.businesses.includes(v))saveCfg({businesses:[...cfg.businesses,v]});return}
     case'addo':{const v=$('no').value.trim();if(v&&!cfg.owners.includes(v))saveCfg({owners:[...cfg.owners,v]});return}
     case'bulkdel':{const ids=[...sel];if(!await ask('Delete '+ids.length+' contacts?'))return;const gone=[];for(const id of ids){const d=deals.find(x=>x.id===id);try{await db.collection('deals').doc(id).delete();if(d)gone.push(d)}catch(er){toast(errText(er));break}}sel.clear();render();toast('Deleted '+gone.length+' contacts.',async()=>{for(const d of gone)await db.collection('deals').doc(d.id).set(strip(d))});return}
   }
 });
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='ad_month'){adMonth=t.value;return render()}
+  if(t.id==='ad_set'){adSet=t.value;return render()}
   if(t.id==='rFile'){restoreFile(t.files[0]);return}
   if(t.dataset.f){const k=t.dataset.f;F[k]=t.checked?[...F[k],t.value]:F[k].filter(x=>x!==t.value);render();return}
   if(t.dataset.pick){t.checked?sel.add(t.dataset.pick):sel.delete(t.dataset.pick);render();return}
@@ -295,11 +315,11 @@ $('r_x').onclick=closeRec;$('rec').addEventListener('cancel',e=>{e.preventDefaul
 $('frm').addEventListener('input',()=>{dirty=true});$('frm').addEventListener('change',()=>{dirty=true});
 document.addEventListener('toggle',e=>{const g=e.target.dataset?.g;if(g)e.target.open?openG.add(g):openG.delete(g)},true);
 document.addEventListener('keydown',e=>{if($('rec').open&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();save();return}
-  if(document.querySelector('dialog[open]')||e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(document.querySelector('dialog[open]')||e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey||me?.role==='ads')return;
   if(e.key==='/'){e.preventDefault();$('srch').focus()}else if(e.key==='n'||e.key==='N'){e.preventDefault();openRec(null)}});
 $('a_add').onclick=()=>{const txt=$('a_txt').value.trim();edit.log=[...(edit.log||[]),{at:Date.now(),type:$('a_type').value,out:$('a_out').value,text:txt,by:me?.name||''}];$('a_txt').value='';drawTl();msg('Added. Save to keep it.')};
 $('r_del').onclick=async()=>{if(!edit.id||!db)return;if(!await ask('Delete '+edit.name+'?'))return;const d=deals.find(x=>x.id===edit.id);try{await db.collection('deals').doc(edit.id).delete();dirty=false;$('rec').close();if(d)toast('Deleted '+d.name+'.',()=>db.collection('deals').doc(d.id).set(strip(d)))}catch(e){msg(errText(e))}};
-const route=()=>{const h=location.hash.slice(1);view=TITLES[h]?h:'people';if(view==='settings'&&me?.role==='admin')loadUsers();render()};addEventListener('hashchange',route);route();
+const route=()=>{const h=location.hash.slice(1);view=me?.role==='ads'?'ads':TITLES[h]?h:'people';if(view==='settings'&&me?.role==='admin')loadUsers();render()};addEventListener('hashchange',route);route();
 
 // ---------- Supabase connection (same project and logins as At Buzz HQ)
 const SB=supabase.createClient(window.CRM_CONFIG.url,window.CRM_CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -332,10 +352,11 @@ async function idCheck(){const ids=(await pages('id')).map(r=>r.id),have=new Set
   const miss=ids.filter(id=>!byId.has(id));for(let i=0;i<miss.length;i+=200)put(await q1(SB.from('crm_deals').select('id,data,updated_at').in('id',miss.slice(i,i+200))))}
 async function meta(){const[conf,tm]=await Promise.all([q1(SB.from('crm_config').select('data').eq('id','main').maybeSingle()),q1(SB.rpc('crm_team'))]);
   const c=conf?.data||{};cfg={businesses:Array.isArray(c.businesses)&&c.businesses.length?c.businesses.map(String):DEF_BIZ,owners:Array.isArray(c.owners)?c.owners.map(String):[],lastBackup:+c.lastBackup||0};
-  teamRows=tm||[];team=teamRows.map(t=>t.name)}
+  teamRows=tm||[];team=teamRows.filter(t=>t.role!=='ads').map(t=>t.name)}
 async function load(){if(!me)return;if(loading){sync();return loading}loading=(async()=>{try{
-    if(!loaded){byId.clear();maxTs='';const[rows]=await Promise.all([pages('id,data,updated_at'),meta()]);put(rows);needIds=false}
-    else{const chk=needIds;needIds=false;await Promise.all([delta(),meta()]);if(chk)await idCheck()}
+    if(me.role==='ads'){await loadAds();loaded=true;connecting=false;setSync(adsErr?'Could not load data':'Live · synced');return render()}
+    if(!loaded){byId.clear();maxTs='';const[rows]=await Promise.all([pages('id,data,updated_at'),meta(),loadAds()]);put(rows);needIds=false}
+    else{const chk=needIds;needIds=false;await Promise.all([delta(),meta(),loadAds()]);if(chk)await idCheck()}
     deals=[...byId.values()];loaded=true;connecting=false;setSync('Live · synced');if(view==='settings'&&me.role==='admin')await loadUsers(true);render()}
   catch(e){connecting=false;setSync(e.code==='offline'?'Offline · retrying':'Could not load data');render()}
   finally{loading=null}})();return loading}
@@ -361,8 +382,8 @@ $('authF').addEventListener('submit',async e=>{e.preventDefault();const go=$('au
     else if(authMode==='change'){const pw=$('u_pw2').value;if(pw.length<8)throw new Error('Use at least 8 characters.');const{error}=await SB.auth.updateUser({password:pw});if(error)throw error;$('u_pw2').value='';toast('Password saved.');await boot()}
     else{await SB.auth.signOut();showAuth('login')}}
   catch(er){m.textContent=er.message;m.className='status err'}finally{go.disabled=false}});
-function enter(u){me=u;$('auth').hidden=true;$('app').hidden=false;db=DB;mcp=MCP;drawMe();connecting=true;setSync('Connecting…');route();load();listen()}
-function drawMe(){if(!me)return;$('me').innerHTML=`<button data-act="menu" aria-expanded="${menuOpen}" aria-haspopup="true"><span class="av">${esc(ini(me.name))}</span><span class="hide-s">${esc(me.name.split(' ')[0])}</span></button>${menuOpen?`<div class="menu"><small>${esc(me.email)} · ${me.role==='admin'?'Admin':'Member'}</small><button data-act="pwd">Change password</button><button data-act="logout">Sign out</button></div>`:''}`}
+function enter(u){me=u;$('auth').hidden=true;$('app').hidden=false;db=DB;mcp=MCP;drawMe();connecting=true;setSync('Connecting…');document.body.classList.toggle('adsonly',u.role==='ads');route();load();if(u.role!=='ads')listen()}
+function drawMe(){if(!me)return;$('me').innerHTML=`<button data-act="menu" aria-expanded="${menuOpen}" aria-haspopup="true"><span class="av">${esc(ini(me.name))}</span><span class="hide-s">${esc(me.name.split(' ')[0])}</span></button>${menuOpen?`<div class="menu"><small>${esc(me.email)} · ${ROLES[me.role]||'Member'}</small><button data-act="pwd">Change password</button><button data-act="logout">Sign out</button></div>`:''}`}
 $('pwdF').addEventListener('submit',async e=>{e.preventDefault();const pw=$('p_new').value;if(pw.length<8){$('p_msg').textContent='Use at least 8 characters.';$('p_msg').className='status err';return}
   const{error}=await SB.auth.updateUser({password:pw});if(error){$('p_msg').textContent=error.message;$('p_msg').className='status err';return}$('pwd').close();toast('Password changed. It works in At Buzz HQ too.')});
 $('p_no').onclick=()=>$('pwd').close();$('infoOk').onclick=()=>$('info').close();

@@ -9,12 +9,12 @@ Contacts, deals and follow-ups for every Atraski Group business. It's a plain we
 | The page | `index.html`, `style.css`, `app.js` (this repository, served by GitHub Pages) |
 | Supabase connection | `config.js`: project address and publishable key. The key is public by design; row-level security decides what each person sees |
 | Supabase library | `vendor/supabase.js` (supabase-js 2.120.0, kept here so the page doesn't depend on another site) |
-| Data | Supabase tables `crm_deals` (one row per contact), `crm_config` (businesses, extra owners), `crm_access` (extra people allowed in) |
+| Data | Supabase tables `crm_deals` (one row per contact), `crm_config` (businesses, extra owners), `crm_access` (extra people allowed in), `crm_ad_leads` (leads synced from the Meta ads; the Ad data page reads them through `crm_ad_view()`) |
 | Apollo enrichment | Supabase Edge Function `crm-apollo`, using the secret `APOLLO_API_KEY` |
 
 ## Who can open it
 
-Only the CEO (admin) and the people an admin adds under **Businesses & team → Who can use the CRM**. Client logins never get in. Every contact edit records who made it.
+Only the CEO (admin) and the people an admin adds under **Businesses & team → Who can use the CRM**. Client logins never get in. There are three levels: **Admin**, **Member** (sees every contact) and **Ad data only** (just the Ad data page; the database refuses them contacts, deals and settings). Every contact edit records who made it.
 
 ## Put it online with GitHub Pages
 

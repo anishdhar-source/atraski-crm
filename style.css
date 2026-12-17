@@ -128,3 +128,4 @@ dialog.ask{border:1px solid var(--line);border-radius:var(--r);background:var(--
 .nav{flex:none}
 @media(max-width:700px){.me{order:2;margin-left:auto}.srch{order:3}}
 .wonon{color:#1f9d55;font-weight:600}
+.adsonly .nav:not([data-v=ads]),.adsonly .srch{display:none}
